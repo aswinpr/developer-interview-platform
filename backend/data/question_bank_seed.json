@@ -1,0 +1,136 @@
+
+[
+  {
+    "question_id": "python-list-vs-tuple-001",
+    "roles": [
+      "Software Developer",
+      "Software Engineer",
+      "Backend Developer",
+      "Python/Django Developer"
+    ],
+    "subject_group": "Python",
+    "topic": "Lists and Tuples",
+    "difficulty": "beginner",
+    "interview_category": "technical",
+    "experience_levels": ["fresher", "junior"],
+    "question_type": "conceptual",
+    "question": "What is the difference between a list and a tuple in Python?",
+    "answer": "A list is mutable, meaning its elements can be changed after creation. A tuple is immutable, meaning its elements cannot be reassigned after creation.",
+    "explanation": "Lists are useful for collections that change. Tuples are useful for fixed collections of values. Both support indexing and iteration.",
+    "key_points": [
+      "Lists commonly use square brackets",
+      "Tuples commonly use parentheses",
+      "Lists are mutable",
+      "Tuples are immutable"
+    ],
+    "tags": ["python", "collections", "mutability"],
+    "status": "published"
+  },
+  {
+    "question_id": "http-get-post-001",
+    "roles": [
+      "Software Developer",
+      "Software Engineer",
+      "Backend Developer",
+      "Full Stack Developer",
+      "Python/Django Developer",
+      "Node.js Developer"
+    ],
+    "subject_group": "Web Development",
+    "topic": "HTTP Methods",
+    "difficulty": "beginner",
+    "interview_category": "technical",
+    "experience_levels": ["fresher", "junior"],
+    "question_type": "conceptual",
+    "question": "What is the difference between HTTP GET and POST?",
+    "answer": "GET is primarily used to retrieve a resource. POST is commonly used to submit data for processing or create a resource.",
+    "explanation": "GET is a safe and idempotent HTTP method. POST is not inherently idempotent. Both methods can have request headers, and POST commonly sends data in the request body.",
+    "key_points": [
+      "GET retrieves resources",
+      "POST submits data for processing",
+      "GET is safe and idempotent",
+      "POST is not inherently idempotent"
+    ],
+    "tags": ["http", "api", "web"],
+    "status": "published"
+  },
+  {
+    "question_id": "react-props-state-001",
+    "roles": [
+      "Software Developer",
+      "Software Engineer",
+      "Frontend Developer",
+      "Full Stack Developer",
+      "React Developer"
+    ],
+    "subject_group": "React",
+    "topic": "Props and State",
+    "difficulty": "beginner",
+    "interview_category": "technical",
+    "experience_levels": ["fresher", "junior"],
+    "question_type": "conceptual",
+    "question": "What is the difference between props and state in React?",
+    "answer": "Props are inputs passed to a component, usually from its parent. State is data managed by a component or a state-management mechanism that can change over time.",
+    "explanation": "Components should treat their props as read-only. Updating state using the appropriate React mechanism can trigger a re-render.",
+    "key_points": [
+      "Props are passed into a component",
+      "State holds managed, changeable data",
+      "Props should not be mutated by the receiving component",
+      "State updates can trigger rendering"
+    ],
+    "tags": ["react", "props", "state"],
+    "status": "published"
+  },
+  {
+    "question_id": "database-primary-foreign-key-001",
+    "roles": [
+      "Software Developer",
+      "Software Engineer",
+      "Backend Developer",
+      "Full Stack Developer"
+    ],
+    "subject_group": "Databases",
+    "topic": "Primary and Foreign Keys",
+    "difficulty": "beginner",
+    "interview_category": "technical",
+    "experience_levels": ["fresher", "junior"],
+    "question_type": "conceptual",
+    "question": "What is the difference between a primary key and a foreign key?",
+    "answer": "A primary key uniquely identifies a row in a table. A foreign key references a key in another table, or sometimes the same table, to represent a relationship.",
+    "explanation": "Primary-key constraints enforce uniqueness. Foreign-key constraints can enforce referential integrity by preventing references to nonexistent rows.",
+    "key_points": [
+      "Primary keys identify rows",
+      "Primary-key values must be unique",
+      "Foreign keys represent relationships",
+      "Foreign-key constraints can enforce referential integrity"
+    ],
+    "tags": ["database", "sql", "keys"],
+    "status": "published"
+  },
+  {
+    "question_id": "django-model-001",
+    "roles": [
+      "Software Developer",
+      "Backend Developer",
+      "Python/Django Developer",
+      "Full Stack Developer"
+    ],
+    "subject_group": "Django",
+    "topic": "Django ORM",
+    "difficulty": "beginner",
+    "interview_category": "technical",
+    "experience_levels": ["fresher", "junior"],
+    "question_type": "conceptual",
+    "question": "What is a Django model?",
+    "answer": "A Django model is a Python class that describes application data and its behavior. Django's ORM maps model definitions to database operations.",
+    "explanation": "Models can define fields, relationships, constraints, and methods. Django migrations manage schema changes for supported relational database backends.",
+    "key_points": [
+      "Models define data structures",
+      "Models are Python classes",
+      "The ORM provides database operations",
+      "Migrations manage schema changes for supported databases"
+    ],
+    "tags": ["django", "models", "orm"],
+    "status": "published"
+  }
+]

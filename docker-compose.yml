@@ -1,0 +1,32 @@
+services:
+  mongodb:
+    image: mongo:7
+    container_name: developer-interview-mongodb
+    restart: unless-stopped
+    ports: ["27017:27017"]
+    volumes: [interview_mongodb_data:/data/db]
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+  backend:
+    build: ./backend
+    container_name: developer-interview-backend
+    env_file: .env
+    environment:
+      MONGODB_URI: mongodb://mongodb:27017
+      MONGODB_DATABASE: developer_interview_db
+    ports: ["8000:8000"]
+    depends_on:
+      mongodb:
+        condition: service_healthy
+  frontend:
+    build: ./frontend
+    container_name: developer-interview-frontend
+    environment:
+      VITE_API_BASE_URL: http://localhost:8000/api
+    ports: ["5173:5173"]
+    depends_on: [backend]
+volumes:
+  interview_mongodb_data:

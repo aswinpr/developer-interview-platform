@@ -12,6 +12,7 @@ import ProtectedRoute from './components/ProtectedRoute';
 import Login from './pages/Login';
 import Register from './pages/Register';
 import Dashboard from './pages/Dashboard';
+import Practice from './pages/Practice';
 
 const API =
   import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api';
@@ -115,6 +116,7 @@ function AppRoutes() {
 
       <Route element={<ProtectedRoute />}>
         <Route path="/dashboard" element={<Dashboard />} />
+        <Route path="/practice" element={<Practice />} />
       </Route>
 
       <Route path="*" element={<Navigate to="/" replace />} />

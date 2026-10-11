@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import api from '../api/client';
+import { Link } from 'react-router-dom';
 
 function flattenTopics(value, prefix = '') {
   if (Array.isArray(value)) {
@@ -344,14 +345,16 @@ export default function Dashboard() {
           )}
         </section>
 
-        <section className="workspace-section">
+        <section className="workspace-section practice-promo">
           <p className="eyebrow">STEP 03</p>
-          <h2>Practice sessions — coming next</h2>
+          <h2>Ready to practise?</h2>
           <p className="section-description">
-            The next stage will add question types, difficulty and experience
-            filters, followed by original interview questions with answers and
-            explanations.
+            Build a focused interview practice session for your target developer role.
+            Choose topics, difficulty, and interview question types.
           </p>
+          <Link className="primary-link" to="/practice">
+            Configure practice session →
+          </Link>
         </section>
       </section>
 

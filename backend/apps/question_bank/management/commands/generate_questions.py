@@ -131,8 +131,17 @@ ROLE_TECHNOLOGY_MAP = {
         "spring boot",
     },
     "software developer": set(),
-    "software engineer": set(),
+    "software engineer": set(), 
 }
+
+TECHNOLOGY_AREA_ROOTS = {
+    "sql/dbms": {"dbms / sql", "nosql"},
+    "python": {"python"},
+    "django": {"django", "django rest framework"},
+    "javascript/react": {"javascript", "react"},
+    "git/docker/deployment": {"git", "cloud / devops"},
+}
+
 
 
 def normalize_text(value):
@@ -367,6 +376,22 @@ class Command(BaseCommand):
     def add_arguments(self, parser):
         parser.add_argument("--role", default=None)
 
+        
+        parser.add_argument(
+            "--technology-area",
+            default="all",
+            choices=[
+                "all",
+                "sql/dbms",
+                "python",
+                "django",
+                "javascript/react",
+                "git/docker/deployment",
+            ],
+            help="Restrict generation to a technology area or use 'all'.",
+        )
+
+
         parser.add_argument(
             "--difficulty",
             default="Beginner",
@@ -507,6 +532,17 @@ class Command(BaseCommand):
                         role_topics.append(topic_path)
 
             
+            technology_area = options["technology_area"]
+
+            if technology_area != "all":
+                allowed_roots = TECHNOLOGY_AREA_ROOTS[technology_area]
+                role_topics = [
+                    topic_path
+                    for topic_path in role_topics
+                    if topic_path
+                    and topic_path[0].strip().casefold() in allowed_roots
+                ]
+
             for topic_path in role_topics:
                 for category in categories:
                     if category_is_relevant(category, topic_path):

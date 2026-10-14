@@ -225,6 +225,8 @@ class QuestionGenerator:
 
                 document["review"] = {
                     "reviewed": True,
+                    "approved": approved,
+                    "topic_relevant": topic_relevant,
                     "reviewer": "Gemini",
                     "review_model": (
                         review_result["metadata"].get("model")

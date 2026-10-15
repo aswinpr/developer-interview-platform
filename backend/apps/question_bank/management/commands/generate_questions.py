@@ -130,8 +130,26 @@ ROLE_TECHNOLOGY_MAP = {
         "java",
         "spring boot",
     },
-    "software developer": set(),
-    "software engineer": set(), 
+    "software developer": {
+        "python",
+        "django",
+        "django rest framework",
+        "javascript",
+        "react",
+        "node.js",
+        "java",
+        "spring boot",
+    },
+    "software engineer": {
+        "python",
+        "django",
+        "django rest framework",
+        "javascript",
+        "react",
+        "node.js",
+        "java",
+        "spring boot",
+    }, 
 }
 
 TECHNOLOGY_AREA_ROOTS = {

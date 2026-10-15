@@ -394,6 +394,12 @@ class Command(BaseCommand):
     def add_arguments(self, parser):
         parser.add_argument("--role", default=None)
 
+        parser.add_argument(
+            "--subject",
+            default=None,
+            help="Restrict generation to a top-level syllabus subject, e.g. DSA, OOP, Git, or Python.",
+        )
+
         
         parser.add_argument(
             "--technology-area",
@@ -559,6 +565,17 @@ class Command(BaseCommand):
                     for topic_path in role_topics
                     if topic_path
                     and topic_path[0].strip().casefold() in allowed_roots
+                ]
+
+            subject = options.get("subject")
+
+            if subject:
+                subject_key = subject.strip().casefold()
+                role_topics = [
+                    topic_path
+                    for topic_path in role_topics
+                    if topic_path
+                    and topic_path[0].strip().casefold() == subject_key
                 ]
 
             for topic_path in role_topics:

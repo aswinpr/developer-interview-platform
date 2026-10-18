@@ -6,7 +6,7 @@ from infrastructure.mongodb.client import db
 from .gemini_client import GeminiClient
 from .prompt_builder import PromptBuilder
 from .question_validator import validate_question
-
+from .shared_roles import get_shared_roles
 
 def utc_now():
     return datetime.now(timezone.utc).isoformat()
@@ -42,6 +42,13 @@ class QuestionGenerator:
             ]
         )
 
+        self.collection.create_index([
+            ("topic", 1),
+            ("difficulty", 1),
+            ("interview_category", 1),
+            ("question_normalized", 1),
+        ])
+
     def generate_topic(
         self,
         role,
@@ -56,6 +63,12 @@ class QuestionGenerator:
             raise ValueError("count must be a positive integer.")
 
         topic = " / ".join(topic_path)
+        shared_roles = get_shared_roles(topic)
+
+        if not shared_roles:
+            raise ValueError(
+                f"No shared-role mapping configured for topic: {topic}"
+            )
 
         prompt = self.prompts.build_question_prompt(
             role=role,
@@ -113,22 +126,42 @@ class QuestionGenerator:
                 document["question"].casefold().split()
             )
 
+            # All applicable roles share the same question document.
+            document["roles"] = shared_roles
+            document["question_normalized"] = normalized_question
+
             duplicate_filter = {
-                "roles": role,
                 "topic": topic,
                 "difficulty": document["difficulty"],
-                "interview_category": (
-                    document["interview_category"]
-                ),
+                "interview_category": document["interview_category"],
                 "question_normalized": normalized_question,
             }
 
-            existing = self.collection.find_one(
-                duplicate_filter,
-                {"_id": 1},
-            )
+            existing = self.collection.find_one(duplicate_filter)
 
             if existing:
+                # Preserve the existing question and its review/publication state.
+                # Do not assign new roles to explicitly rejected or unapproved items.
+                existing_review = existing.get("review", {})
+                existing_status = existing.get("status")
+
+                is_rejected = existing_status == "rejected"
+                explicitly_unapproved = (
+                    isinstance(existing_review, dict)
+                    and existing_review.get("reviewed") is True
+                    and existing_review.get("approved") is False
+                )
+
+                if not is_rejected and not explicitly_unapproved:
+                    self.collection.update_one(
+                        {"_id": existing["_id"]},
+                        {
+                            "$addToSet": {
+                                "roles": {"$each": shared_roles}
+                            }
+                        },
+                    )
+
                 duplicates += 1
                 continue
 

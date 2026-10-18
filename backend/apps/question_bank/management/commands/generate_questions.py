@@ -649,10 +649,10 @@ class Command(BaseCommand):
             topic = " / ".join(topic_path)
 
             existing_count = db["questions"].count_documents({
-                "roles": role,
                 "topic": topic,
                 "difficulty": difficulty,
                 "interview_category": category,
+                "status": {"$ne": "rejected"},
             })
 
             needed = max(

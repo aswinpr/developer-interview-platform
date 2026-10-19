@@ -1,12 +1,15 @@
     
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, BookOpen, CheckCircle2, CircleHelp, RotateCcw } from 'lucide-react';
 import api from '../api/client';
 
 const QUESTION_COUNTS = [5, 10, 15, 20, 25, 50];
 
 export default function Practice() {
+
+  const [searchParams] = useSearchParams();
+  const requestedRole = searchParams.get('role')?.trim() || '';
   const [overview, setOverview] = useState(null);
   const [availableTopics, setAvailableTopics] = useState([]);
   const [availableCategories, setAvailableCategories] = useState([]);
@@ -53,7 +56,13 @@ export default function Practice() {
         });
 
         const roles = rolesResponse.data.roles || [];
-        if (roles.length) setRole(roles[0]);
+        const roleFromUrl = searchParams.get('role')?.trim() || '';
+
+        const matchingRole = roles.find(
+          (item) => item.toLowerCase() === roleFromUrl.toLowerCase()
+        );
+
+        setRole(matchingRole || roles[0] || '');
       } catch (err) {
         if (active) {
           setError(
@@ -71,7 +80,7 @@ export default function Practice() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [searchParams]);
 
   useEffect(() => {
     if (!role) return;
@@ -294,6 +303,23 @@ export default function Practice() {
               </div>
             ) : (
               <form className="practice-form" onSubmit={startPractice}>
+
+                <div className="practice-selection-summary">
+                  <div>
+                    <span className="summary-label">PRACTICE ROLE</span>
+                    <strong>{role || 'Choose a role'}</strong>
+                  </div>
+
+                  <div>
+                    <span className="summary-label">QUESTIONS AVAILABLE</span>
+                    <strong>
+                      {availabilityLoading
+                        ? 'Checking...'
+                        : availableCount.toLocaleString()}
+                    </strong>
+                  </div>
+                </div>
+
                 <div className="practice-form-heading">
                   <div className="practice-icon">
                     <BookOpen size={21} />
@@ -398,7 +424,10 @@ export default function Practice() {
                   </div>
 
                   <fieldset className="practice-field practice-field-wide">
-                    <legend>Number of questions</legend>
+                    <legend>How many questions?</legend>
+                      <p className="field-hint">
+                        Choose a session length. Only available question counts are shown.
+                      </p>
                     <div className="count-options">
                       {availableQuestionCounts.map((count) => (
                         <button
@@ -417,8 +446,10 @@ export default function Practice() {
                   </fieldset>
                   <p className="availability-message" aria-live="polite">
                     {availabilityLoading
-                      ? 'Checking available questions...'
-                      : `${availableCount} published question${availableCount === 1 ? '' : 's'} available for these filters.`}
+                      ? 'Checking questions for your selected filters...'
+                      : availableCount === 0
+                        ? 'No published questions match these filters. Try another difficulty, category, or topic.'
+                        : `${availableCount.toLocaleString()} published questions match your filters.`}
                   </p>
                 </div>
 

@@ -1151,3 +1151,209 @@ footer {
     flex: 1;
   }
 }
+
+
+/* Practice page usability improvements */
+
+.practice-heading {
+  padding-top: 30px;
+  padding-bottom: 24px;
+}
+
+.practice-heading h1 {
+  margin: 14px 0;
+  font-size: clamp(36px, 5vw, 54px);
+  line-height: 1.12;
+  letter-spacing: -0.045em;
+}
+
+.practice-heading .intro {
+  font-size: 16px;
+  line-height: 1.7;
+}
+
+.practice-form {
+  max-width: 900px;
+  margin: 0 auto;
+  background: linear-gradient(145deg, #14213a, #101a2d);
+  border-color: #334155;
+}
+
+.practice-form-heading {
+  padding-bottom: 22px;
+  margin-bottom: 26px;
+  border-bottom: 1px solid #ffffff14;
+}
+
+.practice-selection-summary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 28px;
+}
+
+.practice-selection-summary > div {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 17px 18px;
+  border: 1px solid #60a5fa35;
+  border-radius: 13px;
+  background: #1d4ed815;
+}
+
+.practice-selection-summary strong {
+  color: #f8fafc;
+  font-size: 19px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.practice-fields {
+  gap: 25px 22px;
+}
+
+.practice-field {
+  gap: 10px;
+}
+
+.practice-field label,
+.practice-field legend {
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.practice-field select {
+  min-height: 52px;
+  padding: 12px 14px;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.practice-field select:hover {
+  border-color: #64748b;
+}
+
+.practice-field select:focus-visible,
+.count-option:focus-visible,
+.practice-start-button:focus-visible,
+.secondary-button:focus-visible {
+  outline: 2px solid #93c5fd;
+  outline-offset: 3px;
+}
+
+.field-hint {
+  margin: -2px 0 5px;
+  color: #94a3b8;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.count-options {
+  gap: 12px;
+  margin-top: 4px;
+}
+
+.count-option {
+  min-width: 62px;
+  min-height: 48px;
+  font-size: 14px;
+  font-weight: 700;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.count-option.selected {
+  color: #071426;
+  background: #93c5fd;
+  border-color: #93c5fd;
+  box-shadow: 0 0 0 2px #60a5fa25;
+}
+
+.count-option.selected:hover {
+  color: #071426;
+  background: #bfdbfe;
+}
+
+.availability-message {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 14px 16px;
+  border: 1px solid #334155;
+  border-radius: 11px;
+  background: #0b122280;
+  color: #cbd5e1;
+  font-size: 13px;
+  line-height: 1.65;
+}
+
+.practice-form-footer {
+  margin-top: 28px;
+  padding-top: 24px;
+}
+
+.practice-form-footer p {
+  max-width: 390px;
+  font-size: 13px;
+}
+
+.practice-start-button {
+  min-height: 50px;
+  padding: 13px 22px;
+  font-size: 14px;
+  transition: background 0.15s ease, transform 0.15s ease;
+}
+
+.practice-start-button:not(:disabled):hover {
+  transform: translateY(-1px);
+}
+
+.practice-start-button:disabled {
+  opacity: 0.45;
+}
+
+@media (max-width: 650px) {
+  .practice-heading {
+    padding-top: 26px;
+  }
+
+  .practice-heading h1 {
+    font-size: clamp(34px, 9vw, 44px);
+  }
+
+  .practice-selection-summary {
+    gap: 10px;
+  }
+
+  .practice-selection-summary > div {
+    padding: 13px;
+  }
+
+  .practice-selection-summary strong {
+    font-size: 16px;
+  }
+
+  .practice-form {
+    padding: 20px 16px;
+  }
+
+  .practice-form-heading {
+    align-items: flex-start;
+  }
+
+  .count-options {
+    gap: 8px;
+  }
+
+  .count-option {
+    flex: 1;
+    min-width: 52px;
+    padding: 10px;
+  }
+}
+
+@media (max-width: 380px) {
+  .practice-selection-summary {
+    grid-template-columns: 1fr;
+  }
+}

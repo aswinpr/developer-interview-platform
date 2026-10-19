@@ -67,11 +67,31 @@ def question_options(request):
         "difficulty", difficulty_filters
     )
 
+    
+    topic_counts = list(
+        questions_collection.aggregate([
+            {"$match": topic_filters},
+            {
+                "$group": {
+                    "_id": "$topic",
+                    "count": {"$sum": 1},
+                }
+            },
+            {"$sort": {"_id": 1}},
+        ])
+    )
+
+
     return Response({
         "count": total,
         "topics": sorted(value for value in topics if value),
         "categories": sorted(value for value in categories if value),
         "difficulties": sorted(value for value in difficulties if value),
+        "topic_counts": [
+            {"topic": item["_id"], "count": item["count"]}
+            for item in topic_counts
+        ],
+        
     })
 
 

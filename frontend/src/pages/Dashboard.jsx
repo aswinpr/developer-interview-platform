@@ -1,4 +1,3 @@
-
 import { useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import api from '../api/client';
@@ -35,21 +34,20 @@ function flattenTopics(value, prefix = '') {
   return [];
 }
 
-function TopicGroup({ title, topics, search }) {
+function TopicGroup({ title, topics, search, availableTopicSet, topicCounts }) {
   const [expanded, setExpanded] = useState(false);
 
   const filteredTopics = useMemo(() => {
     const query = search.trim().toLowerCase();
-    const allTopics = flattenTopics(topics);
-
-    if (!query) return allTopics;
-
-    return allTopics.filter(
-      (topic) =>
+    return flattenTopics(topics, title).filter((topic) => {
+      if (!availableTopicSet.has(topic.path)) return false;
+      if (!query) return true;
+      return (
         topic.name.toLowerCase().includes(query) ||
         topic.path.toLowerCase().includes(query)
-    );
-  }, [topics, search]);
+      );
+    });
+  }, [topics, search, availableTopicSet]);
 
   if (filteredTopics.length === 0) return null;
 
@@ -64,8 +62,7 @@ function TopicGroup({ title, topics, search }) {
         <span>
           <strong>{title}</strong>
           <small>
-            {filteredTopics.length} topic
-            {filteredTopics.length === 1 ? '' : 's'}
+            {filteredTopics.length} topic{filteredTopics.length === 1 ? '' : 's'}
           </small>
         </span>
         <span className="expand-icon">{expanded ? '−' : '+'}</span>
@@ -73,10 +70,13 @@ function TopicGroup({ title, topics, search }) {
 
       {expanded && (
         <div className="topic-list">
-          {filteredTopics.map((topic, index) => (
-            <div className="topic-item" key={`${topic.path}-${index}`}>
+          {filteredTopics.map((topic) => (
+            <div className="topic-item" key={topic.path}>
               <span className="topic-dot" />
               <span>{topic.path}</span>
+              <strong className="topic-question-count">
+                {topicCounts[topic.path] ?? 0} questions
+              </strong>
             </div>
           ))}
         </div>
@@ -94,7 +94,12 @@ export default function Dashboard() {
   const [selectedRole, setSelectedRole] = useState('');
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
+  const [availabilityLoading, setAvailabilityLoading] = useState(false);
   const [error, setError] = useState('');
+  const [availabilityError, setAvailabilityError] = useState('');
+  const [availableTopics, setAvailableTopics] = useState([]);
+  const [availableCount, setAvailableCount] = useState(0);
+  const [topicCounts, setTopicCounts] = useState({});
 
   useEffect(() => {
     let active = true;
@@ -104,18 +109,19 @@ export default function Dashboard() {
       setError('');
 
       try {
-        const [overviewResponse, rolesResponse, topicsResponse] =
-          await Promise.all([
-            api.get('/syllabus/'),
-            api.get('/syllabus/roles/'),
-            api.get('/syllabus/topics/'),
-          ]);
+        const [overviewResponse, rolesResponse, topicsResponse] = await Promise.all([
+          api.get('/syllabus/'),
+          api.get('/syllabus/roles/'),
+          api.get('/syllabus/topics/'),
+        ]);
 
         if (!active) return;
 
+        const loadedRoles = rolesResponse.data.roles || [];
         setOverview(overviewResponse.data);
-        setRoles(rolesResponse.data.roles || []);
+        setRoles(loadedRoles);
         setTopics(topicsResponse.data);
+        if (loadedRoles.length) setSelectedRole(loadedRoles[0]);
       } catch (err) {
         if (active) {
           setError(
@@ -129,50 +135,85 @@ export default function Dashboard() {
     }
 
     loadSyllabus();
-
     return () => {
       active = false;
     };
   }, []);
 
+  useEffect(() => {
+    if (!selectedRole) return undefined;
+
+    let active = true;
+
+    async function loadRoleAvailability() {
+      setAvailabilityLoading(true);
+      setAvailabilityError('');
+      setSearch('');
+
+      try {
+        const response = await api.get('/questions/options/', {
+          params: { role: selectedRole },
+        });
+
+        if (!active) return;
+
+        setAvailableTopics(response.data.topics || []);
+        setAvailableCount(response.data.count || 0);
+
+        const counts = {};
+        (response.data.topic_counts || []).forEach((item) => {
+          if (item.topic) counts[item.topic] = item.count;
+        });
+        setTopicCounts(counts);
+      } catch (err) {
+        if (!active) return;
+        setAvailableTopics([]);
+        setAvailableCount(0);
+        setTopicCounts({});
+        setAvailabilityError(
+          err.response?.data?.detail ||
+            'Unable to load published questions for this role.'
+        );
+      } finally {
+        if (active) setAvailabilityLoading(false);
+      }
+    }
+
+    loadRoleAvailability();
+    return () => {
+      active = false;
+    };
+  }, [selectedRole]);
+
   const coreGroups = topics?.core_syllabus || {};
   const technologyGroups = topics?.technology_specific || {};
+  const availableTopicSet = useMemo(() => new Set(availableTopics), [availableTopics]);
 
-  const visibleCoreGroups = useMemo(
-    () =>
-      Object.entries(coreGroups).filter(([name, value]) => {
-        const query = search.trim().toLowerCase();
+  const visibleCoreGroups = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    return Object.entries(coreGroups).filter(([name, value]) => {
+      const roleTopics = flattenTopics(value, name).filter((topic) => availableTopicSet.has(topic.path));
+      return roleTopics.length > 0 && (
+        !query || name.toLowerCase().includes(query) || roleTopics.some((topic) =>
+          topic.name.toLowerCase().includes(query) || topic.path.toLowerCase().includes(query)
+        )
+      );
+    });
+  }, [coreGroups, search, availableTopicSet]);
 
-        return (
-          !query ||
-          name.toLowerCase().includes(query) ||
-          flattenTopics(value).some(
-            (topic) =>
-              topic.name.toLowerCase().includes(query) ||
-              topic.path.toLowerCase().includes(query)
-          )
-        );
-      }),
-    [coreGroups, search]
-  );
+  const visibleTechnologyGroups = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    return Object.entries(technologyGroups).filter(([name, value]) => {
+      const roleTopics = flattenTopics(value, name).filter((topic) => availableTopicSet.has(topic.path));
+      return roleTopics.length > 0 && (
+        !query || name.toLowerCase().includes(query) || roleTopics.some((topic) =>
+          topic.name.toLowerCase().includes(query) || topic.path.toLowerCase().includes(query)
+        )
+      );
+    });
+  }, [technologyGroups, search, availableTopicSet]);
 
-  const visibleTechnologyGroups = useMemo(
-    () =>
-      Object.entries(technologyGroups).filter(([name, value]) => {
-        const query = search.trim().toLowerCase();
-
-        return (
-          !query ||
-          name.toLowerCase().includes(query) ||
-          flattenTopics(value).some(
-            (topic) =>
-              topic.name.toLowerCase().includes(query) ||
-              topic.path.toLowerCase().includes(query)
-          )
-        );
-      }),
-    [technologyGroups, search]
-  );
+  const visibleTopicGroupCount = visibleCoreGroups.length + visibleTechnologyGroups.length;
 
   return (
     <main className="page dashboard-page">
@@ -193,8 +234,8 @@ export default function Dashboard() {
             <span>{user?.name || 'Developer'}.</span>
           </h1>
           <p className="intro">
-            Explore the interview syllabus, choose a developer role, and
-            discover the subjects and technologies you can practise.
+            Explore the syllabus, choose your target role, and discover the published
+            questions available for your preparation.
           </p>
         </header>
 
@@ -219,9 +260,7 @@ export default function Dashboard() {
               <p className="eyebrow">STEP 01</p>
               <h2>Choose your target role</h2>
               <p className="section-description">
-                Select a role to mark your current preparation goal.
-                Role-specific topic filtering will be added when role mappings
-                are defined.
+                Select a role to show only syllabus topics with published questions for that role.
               </p>
             </div>
           </div>
@@ -231,10 +270,7 @@ export default function Dashboard() {
           ) : error ? (
             <div className="error-panel" role="alert">
               <p>{error}</p>
-              <button
-                className="secondary-button"
-                onClick={() => window.location.reload()}
-              >
+              <button className="secondary-button" onClick={() => window.location.reload()}>
                 Retry
               </button>
             </div>
@@ -248,7 +284,7 @@ export default function Dashboard() {
                   onClick={() => setSelectedRole(role)}
                   aria-pressed={selectedRole === role}
                 >
-                  <span className="role-card-icon">{"</>"}</span>
+                  <span className="role-card-icon">{'</>'}</span>
                   <strong>{role}</strong>
                   <span className="role-card-action">
                     {selectedRole === role ? 'Selected' : 'Select role'}
@@ -258,11 +294,18 @@ export default function Dashboard() {
             </div>
           )}
 
-          {selectedRole && (
-            <p className="selection-note">
-              Current goal: <strong>{selectedRole}</strong>. The master syllabus
-              below remains unfiltered by role for now.
-            </p>
+          {selectedRole && !loading && !error && (
+            <div className="selection-note">
+              Current goal: <strong>{selectedRole}</strong>
+              {availabilityLoading ? (
+                <span> · Checking published questions...</span>
+              ) : (
+                <span>
+                  {' · '}{availableCount.toLocaleString()} published question
+                  {availableCount === 1 ? '' : 's'} available
+                </span>
+              )}
+            </div>
           )}
         </section>
 
@@ -270,10 +313,9 @@ export default function Dashboard() {
           <div className="section-heading">
             <div>
               <p className="eyebrow">STEP 02</p>
-              <h2>Explore the syllabus</h2>
+              <h2>Explore your role-specific syllabus</h2>
               <p className="section-description">
-                Browse core computer science subjects and technology-specific
-                topics from your imported master syllabus.
+                Only topics with published questions for the selected role are shown.
               </p>
             </div>
           </div>
@@ -282,12 +324,12 @@ export default function Dashboard() {
             <>
               <div className="syllabus-meta">
                 <div>
-                  <span className="summary-label">CORE SUBJECTS</span>
-                  <strong>{Object.keys(coreGroups).length}</strong>
+                  <span className="summary-label">AVAILABLE TOPICS</span>
+                  <strong>{availableTopics.length}</strong>
                 </div>
                 <div>
-                  <span className="summary-label">TECHNOLOGY GROUPS</span>
-                  <strong>{Object.keys(technologyGroups).length}</strong>
+                  <span className="summary-label">PUBLISHED QUESTIONS</span>
+                  <strong>{availableCount.toLocaleString()}</strong>
                 </div>
                 <div>
                   <span className="summary-label">QUESTION TYPES</span>
@@ -295,8 +337,12 @@ export default function Dashboard() {
                 </div>
               </div>
 
+              {availabilityError && (
+                <div className="error-panel" role="alert">{availabilityError}</div>
+              )}
+
               <label className="search-label" htmlFor="topic-search">
-                Search subjects and topics
+                Search available subjects and topics
               </label>
               <input
                 id="topic-search"
@@ -305,42 +351,52 @@ export default function Dashboard() {
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
                 placeholder="Try React, arrays, SQL, system design..."
+                disabled={availabilityLoading || availableTopics.length === 0}
               />
 
-              <div className="syllabus-columns">
-                <div>
-                  <h3 className="syllabus-column-title">Core subjects</h3>
-                  {visibleCoreGroups.map(([name, value]) => (
-                    <TopicGroup
-                      key={name}
-                      title={name}
-                      topics={value}
-                      search={search}
-                    />
-                  ))}
-                </div>
+              {availabilityLoading ? (
+                <p className="state-message">Loading topics for {selectedRole}...</p>
+              ) : availableTopics.length === 0 ? (
+                <p className="state-message">
+                  {availabilityError || `No published questions are currently available for ${selectedRole}.`}
+                </p>
+              ) : (
+                <div className="syllabus-columns">
+                  <div>
+                    <h3 className="syllabus-column-title">Core subjects</h3>
+                    {visibleCoreGroups.map(([name, value]) => (
+                      <TopicGroup
+                        key={name}
+                        title={name}
+                        topics={value}
+                        search={search}
+                        availableTopicSet={availableTopicSet}
+                        topicCounts={topicCounts}
+                      />
+                    ))}
+                  </div>
 
-                <div>
-                  <h3 className="syllabus-column-title">
-                    Technologies and frameworks
-                  </h3>
-                  {visibleTechnologyGroups.map(([name, value]) => (
-                    <TopicGroup
-                      key={name}
-                      title={name}
-                      topics={value}
-                      search={search}
-                    />
-                  ))}
+                  <div>
+                    <h3 className="syllabus-column-title">Technologies and frameworks</h3>
+                    {visibleTechnologyGroups.map(([name, value]) => (
+                      <TopicGroup
+                        key={name}
+                        title={name}
+                        topics={value}
+                        search={search}
+                        availableTopicSet={availableTopicSet}
+                        topicCounts={topicCounts}
+                      />
+                    ))}
+                  </div>
                 </div>
-              </div>
+              )}
 
-              {visibleCoreGroups.length === 0 &&
-                visibleTechnologyGroups.length === 0 && (
-                  <p className="state-message">
-                    No subjects or topics match your search.
-                  </p>
-                )}
+              {!availabilityLoading && availableTopics.length > 0 && visibleTopicGroupCount === 0 && (
+                <p className="state-message">
+                  No syllabus topics match your search. Try a different search term.
+                </p>
+              )}
             </>
           )}
         </section>
@@ -349,10 +405,13 @@ export default function Dashboard() {
           <p className="eyebrow">STEP 03</p>
           <h2>Ready to practise?</h2>
           <p className="section-description">
-            Build a focused interview practice session for your target developer role.
-            Choose topics, difficulty, and interview question types.
+            Build a focused interview practice session for your selected role. Choose topics,
+            difficulty, and interview question types.
           </p>
-          <Link className="primary-link" to="/practice">
+          <Link
+            className="primary-link"
+            to={`/practice?role=${encodeURIComponent(selectedRole)}`}
+          >
             Configure practice session →
           </Link>
         </section>

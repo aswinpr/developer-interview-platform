@@ -6,45 +6,18 @@ import api from '../api/client';
 
 const QUESTION_COUNTS = [5, 10, 15, 20, 25, 50];
 
-function flattenTopics(value, prefix = '') {
-  if (Array.isArray(value)) {
-    return value.flatMap((item) =>
-      typeof item === 'string'
-        ? [{ name: item, path: prefix ? `${prefix} / ${item}` : item }]
-        : flattenTopics(item, prefix)
-    );
-  }
-
-  if (value && typeof value === 'object') {
-    return Object.entries(value).flatMap(([key, child]) => {
-      const path = prefix ? `${prefix} / ${key}` : key;
-
-      if (Array.isArray(child) && child.every((item) => typeof item === 'string')) {
-        return child.map((item) => ({
-          name: item,
-          path: `${path} / ${item}`,
-        }));
-      }
-
-      if (typeof child === 'string') {
-        return [{ name: child, path }];
-      }
-
-      return flattenTopics(child, path);
-    });
-  }
-
-  return [];
-}
-
 export default function Practice() {
   const [overview, setOverview] = useState(null);
-  const [topicsData, setTopicsData] = useState(null);
+  const [availableTopics, setAvailableTopics] = useState([]);
+  const [availableCategories, setAvailableCategories] = useState([]);
+  const [availableDifficulties, setAvailableDifficulties] = useState([]);
+  const [availableCount, setAvailableCount] = useState(0);
+  const [availabilityLoading, setAvailabilityLoading] = useState(false);
 
   const [role, setRole] = useState('');
   const [experience, setExperience] = useState('');
-  const [difficulty, setDifficulty] = useState('Beginner');
-  const [category, setCategory] = useState('MCQ');
+  const [difficulty, setDifficulty] = useState('');
+  const [category, setCategory] = useState('');
   const [topic, setTopic] = useState('');
   const [questionCount, setQuestionCount] = useState(10);
 
@@ -66,11 +39,10 @@ export default function Practice() {
       setError('');
 
       try {
-        const [overviewResponse, rolesResponse, topicsResponse] =
+        const [overviewResponse, rolesResponse] =
           await Promise.all([
             api.get('/syllabus/'),
             api.get('/syllabus/roles/'),
-            api.get('/syllabus/topics/'),
           ]);
 
         if (!active) return;
@@ -79,7 +51,6 @@ export default function Practice() {
           ...overviewResponse.data,
           role_categories: rolesResponse.data.roles || [],
         });
-        setTopicsData(topicsResponse.data);
 
         const roles = rolesResponse.data.roles || [];
         if (roles.length) setRole(roles[0]);
@@ -102,21 +73,81 @@ export default function Practice() {
     };
   }, []);
 
-  const topicOptions = useMemo(() => {
-    if (!topicsData) return [];
+  useEffect(() => {
+    if (!role) return;
 
-    const core = flattenTopics(topicsData.core_syllabus || {});
-    const technology = flattenTopics(topicsData.technology_specific || {});
+    let active = true;
 
-    const unique = new Map();
-    [...core, ...technology].forEach((item) => {
-      unique.set(item.path, item);
-    });
+    async function loadAvailability() {
+      setAvailabilityLoading(true);
 
-    return [...unique.values()].sort((a, b) =>
-      a.path.localeCompare(b.path)
-    );
-  }, [topicsData]);
+      try {
+        const params = { role };
+
+        if (topic) params.topic = topic;
+        if (difficulty) params.difficulty = difficulty;
+
+        if (category) params.category = category;
+
+        const response = await api.get('/questions/options/', { params });
+
+        if (!active) return;
+
+        setAvailableCount(response.data.count || 0);
+        setAvailableTopics(response.data.topics || []);
+        setAvailableCategories(response.data.categories || []);
+        setAvailableDifficulties(response.data.difficulties || []);
+      } catch (err) {
+        if (active) {
+          setAvailableCount(0);
+          setAvailableTopics([]);
+          setAvailableCategories([]);
+          setAvailableDifficulties([]);
+          setError('Unable to load available questions. Please try again.');
+        }
+      } finally {
+        if (active) setAvailabilityLoading(false);
+      }
+    }
+
+    loadAvailability();
+
+    return () => {
+      active = false;
+    };
+  }, [role, topic, difficulty, category]);
+
+  const availableQuestionCounts = useMemo(() => {
+    if (availableCount <= 0) return [];
+
+    return [...new Set([
+      ...QUESTION_COUNTS.filter((count) => count <= availableCount),
+      ...(availableCount < Math.min(...QUESTION_COUNTS) ||
+      !QUESTION_COUNTS.includes(availableCount)
+        ? [availableCount]
+        : []),
+    ])].sort((a, b) => a - b);
+  }, [availableCount]);
+
+  useEffect(() => {
+    if (!availableQuestionCounts.length) return;
+    if (!availableQuestionCounts.includes(questionCount)) {
+      setQuestionCount(
+        availableQuestionCounts.includes(10)
+          ? 10
+          : availableQuestionCounts[availableQuestionCounts.length - 1]
+      );
+    }
+  }, [availableQuestionCounts, questionCount]);
+
+  const topicOptions = useMemo(
+    () =>
+      availableTopics.map((path) => ({
+        name: path.split(' / ').at(-1),
+        path,
+      })),
+    [availableTopics]
+  );
 
   async function startPractice(event) {
     event.preventDefault();
@@ -139,8 +170,8 @@ export default function Practice() {
 
         // SQL is the stored interview category.
         // MCQ is not a valid interview_category value for these questions.
-        if (category && category !== "MCQ") {
-            params.category = category;
+        if (category) {
+          params.category = category;
         }
 
         if (topic) {
@@ -279,7 +310,14 @@ export default function Practice() {
                     <select
                       id="practice-role"
                       value={role}
-                      onChange={(event) => setRole(event.target.value)}
+                      onChange={(event) => {
+                        setRole(event.target.value);
+                        setTopic('');
+                        setDifficulty('');
+                        setCategory('');
+                        setQuestionCount(10);
+                        setError('');
+                      }}
                       required
                     >
                       <option value="">Select a role</option>
@@ -309,9 +347,14 @@ export default function Practice() {
                     <select
                       id="practice-difficulty"
                       value={difficulty}
-                      onChange={(event) => setDifficulty(event.target.value)}
+                      onChange={(event) => {
+                        setDifficulty(event.target.value);
+                        setTopic('');
+                        setError('');
+                      }}
                     >
-                      {(overview?.difficulty_levels || []).map((item) => (
+                      <option value="">Any difficulty</option>
+                      {availableDifficulties.map((item) => (
                         <option key={item} value={item}>{item}</option>
                       ))}
                     </select>
@@ -322,9 +365,14 @@ export default function Practice() {
                     <select
                       id="practice-category"
                       value={category}
-                      onChange={(event) => setCategory(event.target.value)}
+                      onChange={(event) => {
+                        setCategory(event.target.value);
+                        setTopic('');
+                        setError('');
+                      }}
                     >
-                      {(overview?.interview_categories || []).map((item) => (
+                      <option value="">Any category</option>
+                      {availableCategories.map((item) => (
                         <option key={item} value={item}>{item}</option>
                       ))}
                     </select>
@@ -335,9 +383,12 @@ export default function Practice() {
                     <select
                       id="practice-topic"
                       value={topic}
-                      onChange={(event) => setTopic(event.target.value)}
+                      onChange={(event) => {
+                        setTopic(event.target.value);
+                        setError('');
+                      }}
                     >
-                      <option value="">All topics</option>
+                      <option value="">All available topics</option>
                       {topicOptions.map((item) => (
                         <option key={item.path} value={item.path}>
                           {item.path}
@@ -349,7 +400,7 @@ export default function Practice() {
                   <fieldset className="practice-field practice-field-wide">
                     <legend>Number of questions</legend>
                     <div className="count-options">
-                      {QUESTION_COUNTS.map((count) => (
+                      {availableQuestionCounts.map((count) => (
                         <button
                           key={count}
                           type="button"
@@ -364,6 +415,11 @@ export default function Practice() {
                       ))}
                     </div>
                   </fieldset>
+                  <p className="availability-message" aria-live="polite">
+                    {availabilityLoading
+                      ? 'Checking available questions...'
+                      : `${availableCount} published question${availableCount === 1 ? '' : 's'} available for these filters.`}
+                  </p>
                 </div>
 
                 {error && (
@@ -380,7 +436,7 @@ export default function Practice() {
                   <button
                     className="practice-start-button"
                     type="submit"
-                    disabled={starting || !role}
+                    disabled={starting || availabilityLoading || !role || availableCount === 0 || questionCount > availableCount}
                   >
                     {starting ? 'Loading questions...' : 'Start practice'}
                     {!starting && <ArrowRight size={17} />}

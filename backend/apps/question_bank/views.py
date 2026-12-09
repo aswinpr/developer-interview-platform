@@ -11,6 +11,73 @@ from infrastructure.mongodb.client import db
 questions_collection = db["questions"]
 
 
+def _scope_values(request):
+    """Return the validated subject scope, or a DRF error response."""
+    has_scope_params = any(
+        key in request.query_params for key in ("subject", "scope", "topics")
+    )
+    if not has_scope_params:
+        return None, None
+
+    subject = request.query_params.get("subject", "").strip()
+    scope = request.query_params.get("scope", "").strip()
+    topics = [topic.strip() for topic in request.query_params.getlist("topics") if topic.strip()]
+
+    if not subject:
+        return None, Response({"detail": "subject is required."}, status=400)
+    if scope not in {"all_topics", "selected_topics"}:
+        return None, Response({"detail": "scope must be all_topics or selected_topics."}, status=400)
+    if scope == "selected_topics" and not topics:
+        return None, Response({"detail": "topics is required for selected_topics."}, status=400)
+    if scope == "all_topics":
+        topics = []
+
+    return {"subject": subject, "scope": scope, "topics": topics}, None
+
+
+def _subject_topics(filters):
+    rows = questions_collection.aggregate([
+        {"$match": filters},
+        {"$group": {
+            "_id": {"subject": "$subject_group", "topic": "$topic"},
+            "count": {"$sum": 1},
+        }},
+        {"$sort": {"_id.subject": 1, "_id.topic": 1}},
+    ])
+    subjects = {}
+    for row in rows:
+        subject = row["_id"].get("subject")
+        topic = row["_id"].get("topic")
+        if not subject or not topic:
+            continue
+        entry = subjects.setdefault(subject, {"subject": subject, "count": 0, "topics": []})
+        entry["count"] += row["count"]
+        entry["topics"].append({"topic": topic, "count": row["count"]})
+    return list(subjects.values())
+
+
+def _apply_scope(filters, scope):
+    if not scope:
+        return
+    filters["subject_group"] = scope["subject"]
+    if scope["scope"] == "selected_topics":
+        filters["topic"] = {"$in": scope["topics"]}
+
+
+def _validate_topics(scope, base_filters):
+    if not scope or scope["scope"] != "selected_topics":
+        return None
+    eligible_filters = {**base_filters, "subject_group": scope["subject"]}
+    eligible_topics = set(questions_collection.distinct("topic", eligible_filters))
+    invalid = [topic for topic in scope["topics"] if topic not in eligible_topics]
+    if invalid:
+        return Response(
+            {"detail": "Topics must belong to the selected subject."},
+            status=400,
+        )
+    return None
+
+
 def serialize_question(question, include_answer=False):
     question.pop("_id", None)
 
@@ -30,6 +97,10 @@ def question_options(request):
     difficulty = request.query_params.get("difficulty", "").strip()
     category = request.query_params.get("category", "").strip()
 
+    scope, error = _scope_values(request)
+    if error:
+        return error
+
     filters = {"status": "published"}
 
     if role:
@@ -40,6 +111,15 @@ def question_options(request):
         filters["difficulty"] = difficulty
     if category:
         filters["interview_category"] = category
+
+    validation_error = _validate_topics(scope, filters)
+    if validation_error:
+        return validation_error
+
+    hierarchy_filters = dict(filters)
+    hierarchy_filters.pop("topic", None)
+    subjects = _subject_topics(hierarchy_filters)
+    _apply_scope(filters, scope)
 
     # Count questions matching every selected filter.
     total = questions_collection.count_documents(filters)
@@ -91,7 +171,7 @@ def question_options(request):
             {"topic": item["_id"], "count": item["count"]}
             for item in topic_counts
         ],
-        
+        "subjects": subjects,
     })
 
 
@@ -107,6 +187,10 @@ def question_list(request):
     category = request.query_params.get("category", "").strip()
     search = request.query_params.get("search", "").strip()
 
+    scope, error = _scope_values(request)
+    if error:
+        return error
+
     if role:
         filters["roles"] = role
 
@@ -118,6 +202,11 @@ def question_list(request):
 
     if category:
         filters["interview_category"] = category
+
+    validation_error = _validate_topics(scope, filters)
+    if validation_error:
+        return validation_error
+    _apply_scope(filters, scope)
 
     if search:
         safe_search = re.escape(search)

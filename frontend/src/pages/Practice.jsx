@@ -14,6 +14,7 @@ export default function Practice() {
   const [availableTopics, setAvailableTopics] = useState([]);
   const [availableCategories, setAvailableCategories] = useState([]);
   const [availableDifficulties, setAvailableDifficulties] = useState([]);
+  const [availableSubjects, setAvailableSubjects] = useState([]);
   const [availableCount, setAvailableCount] = useState(0);
   const [availabilityLoading, setAvailabilityLoading] = useState(false);
 
@@ -22,6 +23,9 @@ export default function Practice() {
   const [difficulty, setDifficulty] = useState('');
   const [category, setCategory] = useState('');
   const [topic, setTopic] = useState('');
+  const [subject, setSubject] = useState('');
+  const [scope, setScope] = useState('all_topics');
+  const [selectedTopics, setSelectedTopics] = useState([]);
   const [questionCount, setQuestionCount] = useState(10);
 
   const [questions, setQuestions] = useState([]);
@@ -90,10 +94,21 @@ export default function Practice() {
     async function loadAvailability() {
       setAvailabilityLoading(true);
 
+      if (subject && scope === 'selected_topics' && selectedTopics.length === 0) {
+        setAvailableCount(0);
+        setError('');
+        setAvailabilityLoading(false);
+        return;
+      }
+
       try {
         const params = { role };
 
-        if (topic) params.topic = topic;
+        if (subject) {
+          params.subject = subject;
+          params.scope = scope;
+          if (scope === 'selected_topics') params.topics = selectedTopics;
+        }
         if (difficulty) params.difficulty = difficulty;
 
         if (category) params.category = category;
@@ -106,12 +121,14 @@ export default function Practice() {
         setAvailableTopics(response.data.topics || []);
         setAvailableCategories(response.data.categories || []);
         setAvailableDifficulties(response.data.difficulties || []);
+        setAvailableSubjects(response.data.subjects || []);
       } catch (err) {
         if (active) {
           setAvailableCount(0);
           setAvailableTopics([]);
           setAvailableCategories([]);
           setAvailableDifficulties([]);
+          setAvailableSubjects([]);
           setError('Unable to load available questions. Please try again.');
         }
       } finally {
@@ -124,7 +141,7 @@ export default function Practice() {
     return () => {
       active = false;
     };
-  }, [role, topic, difficulty, category]);
+  }, [role, subject, scope, selectedTopics, difficulty, category]);
 
   const availableQuestionCounts = useMemo(() => {
     if (availableCount <= 0) return [];
@@ -149,14 +166,9 @@ export default function Practice() {
     }
   }, [availableQuestionCounts, questionCount]);
 
-  const topicOptions = useMemo(
-    () =>
-      availableTopics.map((path) => ({
-        name: path.split(' / ').at(-1),
-        path,
-      })),
-    [availableTopics]
-  );
+  const selectedSubject = availableSubjects.find((item) => item.subject === subject);
+  const topicOptions = selectedSubject?.topics || [];
+  const scopeIncomplete = !subject || (scope === 'selected_topics' && selectedTopics.length === 0);
 
   async function startPractice(event) {
     event.preventDefault();
@@ -183,9 +195,9 @@ export default function Practice() {
           params.category = category;
         }
 
-        if (topic) {
-            params.topic = topic;
-        }
+        params.subject = subject;
+        params.scope = scope;
+        if (scope === 'selected_topics') params.topics = selectedTopics;
 
       const response = await api.get('/questions/', { params });
       const results = response.data.results || [];
@@ -338,7 +350,9 @@ export default function Practice() {
                       value={role}
                       onChange={(event) => {
                         setRole(event.target.value);
-                        setTopic('');
+                        setSubject('');
+                        setSelectedTopics([]);
+                        setScope('all_topics');
                         setDifficulty('');
                         setCategory('');
                         setQuestionCount(10);
@@ -375,7 +389,7 @@ export default function Practice() {
                       value={difficulty}
                       onChange={(event) => {
                         setDifficulty(event.target.value);
-                        setTopic('');
+                        setSelectedTopics([]);
                         setError('');
                       }}
                     >
@@ -393,7 +407,7 @@ export default function Practice() {
                       value={category}
                       onChange={(event) => {
                         setCategory(event.target.value);
-                        setTopic('');
+                        setSelectedTopics([]);
                         setError('');
                       }}
                     >
@@ -405,23 +419,56 @@ export default function Practice() {
                   </div>
 
                   <div className="practice-field practice-field-wide">
-                    <label htmlFor="practice-topic">Topic</label>
+                    <label htmlFor="practice-subject">Subject</label>
                     <select
-                      id="practice-topic"
-                      value={topic}
+                      id="practice-subject"
+                      value={subject}
                       onChange={(event) => {
-                        setTopic(event.target.value);
+                        setSubject(event.target.value);
+                        setSelectedTopics([]);
                         setError('');
                       }}
+                      required
                     >
-                      <option value="">All available topics</option>
-                      {topicOptions.map((item) => (
-                        <option key={item.path} value={item.path}>
-                          {item.path}
+                      <option value="">Select a subject</option>
+                      {availableSubjects.map((item) => (
+                        <option key={item.subject} value={item.subject}>
+                          {item.subject} ({item.count})
                         </option>
                       ))}
                     </select>
                   </div>
+
+                  <fieldset className="practice-field practice-field-wide">
+                    <legend>Topic scope</legend>
+                    <div className="count-options">
+                      <button type="button" disabled={!subject} className={`count-option ${scope === 'all_topics' ? 'selected' : ''}`} onClick={() => { setScope('all_topics'); setSelectedTopics([]); setError(''); }} aria-pressed={scope === 'all_topics'}>
+                        All Topics in Subject
+                      </button>
+                      <button type="button" disabled={!subject} className={`count-option ${scope === 'selected_topics' ? 'selected' : ''}`} onClick={() => { setScope('selected_topics'); setError(''); }} aria-pressed={scope === 'selected_topics'}>
+                        Select Specific Topics
+                      </button>
+                    </div>
+                  </fieldset>
+
+                  {scope === 'selected_topics' && (
+                    <div className="practice-field practice-field-wide">
+                      <label htmlFor="practice-topics">Topics</label>
+                      <select
+                        id="practice-topics"
+                        multiple
+                        value={selectedTopics}
+                        onChange={(event) => setSelectedTopics(Array.from(event.target.selectedOptions, (option) => option.value))}
+                        size={Math.min(Math.max(topicOptions.length, 2), 6)}
+                      >
+                        {topicOptions.map((item) => (
+                          <option key={item.topic} value={item.topic}>
+                            {item.topic} ({item.count})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
 
                   <fieldset className="practice-field practice-field-wide">
                     <legend>How many questions?</legend>
@@ -447,8 +494,10 @@ export default function Practice() {
                   <p className="availability-message" aria-live="polite">
                     {availabilityLoading
                       ? 'Checking questions for your selected filters...'
-                      : availableCount === 0
-                        ? 'No published questions match these filters. Try another difficulty, category, or topic.'
+                      : scopeIncomplete
+                        ? 'Choose a subject and, for specific-topic practice, at least one topic.'
+                        : availableCount === 0
+                        ? 'No published questions match these filters. Try another subject, topic, category, or difficulty.'
                         : `${availableCount.toLocaleString()} published questions match your filters.`}
                   </p>
                 </div>
@@ -467,7 +516,7 @@ export default function Practice() {
                   <button
                     className="practice-start-button"
                     type="submit"
-                    disabled={starting || availabilityLoading || !role || availableCount === 0 || questionCount > availableCount}
+                    disabled={starting || availabilityLoading || !role || scopeIncomplete || availableCount === 0 || questionCount > availableCount}
                   >
                     {starting ? 'Loading questions...' : 'Start practice'}
                     {!starting && <ArrowRight size={17} />}

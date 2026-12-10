@@ -2,10 +2,15 @@
   "version": "1.4.9.dev0",
   "integration_state_schema": 1,
   "installed_integrations": [
-    "copilot"
+    "copilot",
+    "codex"
   ],
   "integration_settings": {
     "copilot": {
+      "script": "ps",
+      "invoke_separator": "-"
+    },
+    "codex": {
       "script": "ps",
       "invoke_separator": "-"
     }
